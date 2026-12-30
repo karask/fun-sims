@@ -20,6 +20,7 @@ export function createColony(seed=28471, count=200): ColonyState {
 import { BehaviorContext, updateBehavior } from './behavior';
 import { updateEncounters, decayAlarm } from './encounters';
 import { updatePhysiology } from './physiology';
+import { renewResources } from './renewal';
 import { decayFields } from './pheromones';
 import { isOpen, distance } from './spatial';
 import type { Command } from './types';
@@ -28,7 +29,7 @@ export const FIXED_DT=1/30;
 export class AntSimulation {
  state:ColonyState;paused=false;speed=1;context=new BehaviorContext();
  constructor(seed=28471,count=200){this.state=createColony(seed,count);this.context.rebuild(this.state);}
- step(steps=1){for(let k=0;k<steps;k++){if(this.paused)return;const s=this.state;s.tick++;s.time=s.tick*FIXED_DT;this.context.rebuild(s);updateEncounters(s,FIXED_DT,this.context);for(const ant of s.ants)if(ant.alive)updateBehavior(s,ant,FIXED_DT,this.context);updatePhysiology(s,FIXED_DT);if(s.tick%6===0){decayFields(s,FIXED_DT*6);decayAlarm(s,FIXED_DT*6);}if(s.tick%150===0){s.history.push({time:s.time,population:s.ants.filter(a=>a.task!=='queen').length,brood:s.brood.length,food:s.stores.carbohydrate+s.stores.protein,foraging:s.ants.filter(a=>a.view==='surface').length});if(s.history.length>600)s.history.shift();}}}
+ step(steps=1){for(let k=0;k<steps;k++){if(this.paused)return;const s=this.state;s.tick++;s.time=s.tick*FIXED_DT;this.context.rebuild(s);updateEncounters(s,FIXED_DT,this.context);for(const ant of s.ants)if(ant.alive)updateBehavior(s,ant,FIXED_DT,this.context);updatePhysiology(s,FIXED_DT);renewResources(s);if(s.tick%6===0){decayFields(s,FIXED_DT*6);decayAlarm(s,FIXED_DT*6);}if(s.tick%150===0){s.history.push({time:s.time,population:s.ants.filter(a=>a.task!=='queen').length,brood:s.brood.length,food:s.stores.carbohydrate+s.stores.protein,foraging:s.ants.filter(a=>a.view==='surface').length});if(s.history.length>600)s.history.shift();}}}
  command(input:Command){const parsed=commandSchema.safeParse(input);if(!parsed.success)throw new Error(input?.type==='place'?'Choose a spot inside the habitat, away from its outer edge.':'This setting is outside the supported range.');const command=parsed.data as Command;const s=this.state;
  switch(command.type){case 'pause':this.paused=command.paused;break;case 'speed':this.speed=command.speed;break;
  case 'settings':Object.assign(s.settings,command.settings);break;

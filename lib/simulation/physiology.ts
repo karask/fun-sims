@@ -3,6 +3,8 @@ import { clamp, distance, nearestOpenNestPoint } from './spatial';
 import { broodComfort } from './behavior';
 import { createAnt, random } from './engine';
 import { FOOD_STORES } from './nest-volume';
+/** Above this hunger, resting no longer helps and reserves run down until the ant eats or dies. */
+export const STARVING=.95;
 export function event(s:ColonyState,text:string){s.events.unshift({time:s.time,text});s.events=s.events.slice(0,30);}
 
 export function killAnt(s:ColonyState,a:Ant,consumed=false){
@@ -15,12 +17,13 @@ export function updatePhysiology(s:ColonyState,dt:number){
  const storage=nearestOpenNestPoint(s,FOOD_STORES);
  const rate=s.settings.lifecycle,stress=Math.max(0,Math.abs(s.settings.temperature-24)-10)/20+Math.max(0,30-s.settings.moisture)/80;
  for(const a of s.ants){if(!a.alive)continue;a.age+=dt*.015*rate;a.hunger=clamp(a.hunger+dt*.0012*rate*(a.task==='queen'?1.6:1),0,1);
- const resting=['resting','grooming','queen'].includes(a.task);a.energy=clamp(a.energy-dt*(resting?-.007:.001)*rate-dt*stress*.003*rate,0,1);
+ const resting=['resting','grooming','queen'].includes(a.task);// Rest restores energy only while there is food in the body to draw on.
+ const starving=a.hunger>STARVING;a.energy=clamp(a.energy-dt*(resting&&!starving?-.007:.001)*rate-dt*stress*.003*rate,0,1);
  // Workers feed at the stores. Queen feeding and larval provisioning use a
  // pooled nurse-sharing abstraction; these deliveries are not individually carried.
  if(a.view==='nest'&&(a.task==='queen'||distance(a,storage)<55)&&a.hunger>.15&&s.stores.carbohydrate>0){const food=Math.min(s.stores.carbohydrate,dt*.025*rate,a.hunger*.4);s.stores.carbohydrate-=food;a.hunger=clamp(a.hunger-food*2.5,0,1);a.energy=clamp(a.energy+food,0,1);}
  if(a.view==='nest'&&s.stores.water>0&&a.energy<.8&&(a.task==='queen'||distance(a,storage)<55)){const water=Math.min(s.stores.water,dt*.002*rate);s.stores.water-=water;a.energy=clamp(a.energy+water*2,0,1);}
- if(a.hunger>.97)a.energy=clamp(a.energy-dt*.025*rate,0,1);
+ if(starving)a.energy=clamp(a.energy-dt*(a.task==='queen'?.006:.008+a.tendency*.008)*rate,0,1);
  const maxAge=a.task==='queen'?900:75+a.tendency*65;
  if(a.energy<=0||a.age>maxAge){killAnt(s,a);if(a.task==='queen')event(s,'The queen has died. Existing brood can still develop.');}
  }

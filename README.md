@@ -15,6 +15,7 @@ Open **http://localhost:5173/**. Leave the terminal running while using the simu
 
 ```sh
 npm test             # Behavioral regression tests and CPU benchmarks
+npm run test:survival # Long-run ant colony survival, famine and trail checks
 npm run typecheck    # TypeScript validation
 npm run build        # Production build
 npm start            # Serve the built app locally; see printed local URL
@@ -33,6 +34,7 @@ The development server uses port 5173 by default. Browser saves are associated w
 - **Surface encounters:** optional Hunting spiders and Rival foragers switches in the sidebar. Encounter frequency controls waiting times; first arrivals take 45 / 65 simulation seconds at 1× frequency, then new visits wait 120–240 seconds after that kind leaves. The encounter guide shows a separate amber alarm overlay, response counts, and visitor selection. Find worker includes Defending and Retreating. Visitors can also be clicked directly; phone inspectors minimize with Show this visitor.
 - **Learn:** enable the optional learning layer, then select a chamber, tunnel, source, scent spot, queen, or midden. The topic picker is a keyboard-accessible alternative to habitat clicks. Live readings, connected route highlights and carrier travel estimates explain the model; sources and simplifications are tucked under Model notes. Pheromone history samples only the selected spot and freezes on pause. Show me follows a currently observed carrier; on phones, Show this place minimizes the learning drawer.
 - **Settings:** temperature, moisture, developmental rate, exploration, trail half-life, scent sensitivity, and task flexibility.
+- **Full screen:** the button beside Reset, or F, fills the screen with the habitat. Press F or Escape to leave.
 - **Space:** pause / resume when focus is on the page or canvas. Canvas arrow keys pan, +/- zoom, and Enter inspects an ant. Escape exits an editing tool and clears selection.
 - **Save colony:** named IndexedDB saves, automatic snapshots every 30 seconds, and versioned JSON export / import. Choose Export file, then Download JSON (or Copy JSON as a recovery option). Loaded colonies pause. Invalid imports preserve the running colony.
 
@@ -42,8 +44,11 @@ The population limit is 3,000 workers. Pupae wait to emerge at the limit. Reques
 
 This is an explanatory sandbox inspired by *Lasius niger*, not a calibrated biological forecast. Behaviors and rates are transparent approximations:
 
-- Workers sense nearby resources, ants, and an attractive food pheromone field, separate from a short-lived alarm field. Returning food carriers reinforce trails; unreinforced trails decay exponentially. Resource memory stores a learned destination, with local obstacle avoidance rather than a perfect outdoor pathfinder. Nest navigation uses a familiar tunnel map.
-- Local encounters support recruitment and a simplified food exchange. Job choices depend on age, energy, hunger, individual tendency, nearby brood, refuse, and crowding. The queen does not assign jobs.
+- Workers sense nearby resources, ants, and an attractive food pheromone field, separate from a short-lived alarm field. Returning food carriers reinforce trails; unreinforced trails decay exponentially. Workers follow trails outward using a rough sense of where home is. Resource memory stores only the approximate area of a find (within 150 units), with local obstacle avoidance rather than a perfect outdoor pathfinder. Nest navigation uses a familiar tunnel map.
+- Nectar and water sources regain 0.08% of their original size per simulation second at the default life-cycle rate. Eaten protein is replaced by a new item at a random open place, after 3–4 minutes on average. Erased sources never return, so removing them all creates a famine.
+- Carriers of whatever the stores lack most leave stronger trails, so scarce food attracts more foragers.
+- Contact with a returning carrier tells nestmates that food exists, not where it is. Local encounters also support a simplified food exchange. Job choices depend on age, energy, hunger, individual tendency, nearby brood, refuse, and crowding. The queen does not assign jobs.
+- Workers without food stop recovering through rest and eventually die. When the stores are empty, hungry workers leave to search.
 - Carbohydrates support adult feeding, protein supports larvae and egg production, and water contributes to recovery. Returning collectors unload at the labeled food stores, and workers visit that location to feed. Stored food remains aggregated; queen feeding and larval provisioning are pooled transfers rather than individually carried meals. Liquid crops and detailed digestion are not modeled.
 - Eggs, larvae, and pupae progress through separate stages. Larvae need nutrition; all stages respond to nursing and a simplified temperature / moisture comfort function. Nursing workers can carry brood toward better conditions.
 - Crowding can initiate excavation of adjacent cells. Workers carry soil to a surface midden. Cleaners remove modeled waste and corpses. Grooming and rest are explicit tasks; parasites and disease are not simulated.

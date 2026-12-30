@@ -1,0 +1,36 @@
+/* The habitat gets the space; controls share one wrapping strip. */
+.ant-workspace .topbar{height:60px;min-height:60px}
+.ant-workspace .page-heading{padding:12px 0}
+.ant-workspace .title-row h1{font-size:23px}
+.ant-workspace .page-heading p{display:none}
+.ant-workspace .workspace-footer{padding:8px 1px;min-height:34px}
+.ant-panel .world-topbar{height:48px;min-height:48px}
+.habitat-controls{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;background:#1c231d;border-bottom:1px solid #ffffff0d}
+.habitat-controls>*{background:none!important;border-bottom:0!important;padding-block:7px!important}
+.habitat-controls .worker-finder{flex-wrap:nowrap}
+.habitat-controls .worker-finder>label{white-space:nowrap}
+.habitat-controls .worker-finder-status{margin:0}
+.habitat-controls .learn-bar.is-learning{flex:1 0 100%;order:3;border-top:1px solid #ffffff0d}
+.habitat-controls .surface-guide{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.habitat-controls .surface-guide-row{flex:1 1 auto}
+.habitat-controls .trail-explanation{margin:0}
+.habitat-controls .trail-explanation[open]{flex-basis:100%}
+.habitat-controls .nest-view-controls{flex:1 1 560px}
+.ant-panel .world-area{min-height:420px}
+.ant-panel .colony-overview{padding-top:9px}
+.ant-panel .metrics-grid{padding:9px 4px 11px}
+.ant-panel .metric-value{font-size:24px;margin:2px 0 1px}
+.ant-panel .metric-value .sparkline{height:26px}
+.ant-panel.is-expanded{position:fixed;inset:0;z-index:40;border:0;border-radius:0;min-height:0!important;overflow:auto;background:#141816}
+.ant-panel.is-expanded .colony-overview,.ant-panel.is-expanded .metrics-grid{display:none}
+@media(max-width:767px){
+ .ant-workspace .page-heading{padding:10px 0}
+ .ant-workspace .title-row h1{font-size:20px}
+ .ant-panel.simulation-panel{min-height:0!important}
+ .habitat-controls .worker-finder{width:100%;padding-inline:10px}
+ .habitat-controls .worker-finder>label,.habitat-controls .worker-finder-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .habitat-controls .learn-bar{padding-inline:10px}
+ .habitat-controls .surface-guide{padding-inline:10px}
+ .habitat-controls .nest-view-controls{flex-basis:100%;padding-inline:10px}
+}
+.habitat-controls .encounter-guide{flex:1 0 100%;order:4;border-top:1px solid #ffffff0d}
