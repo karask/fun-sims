@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILDINGS, BUS_ROUTE, BUS_STOPS, CityEngine, HEIGHT, NODES, ROADS, WIDTH, type Building, type CityState, SIGNALS } from './engine';
+import { BUILDINGS, BUS_ROUTE, BUS_STOPS, CLOSED_ROADS, CityEngine, HEIGHT, NODES, ROADS, WIDTH, nextOnLoop, type Building, type CityState, SIGNALS } from './engine';
 import { COLORS, type Display, type Selection } from './renderer';
 
 export const CITY_CENTER = new THREE.Vector3(WIDTH / 2, 0, HEIGHT / 2);
@@ -84,6 +84,12 @@ export class CityScene {
       const road = this.box(this.scene, (a.x + b.x) / 2, 1.05, (a.y + b.y) / 2, horizontal ? length - 20 : 22, .45, horizontal ? 22 : length - 20, material);
       this.roads.set(r.key, road); road.userData.selection = { kind: 'road', id: ROADS.indexOf(r) }; this.selectable.push(road);
       for (let n = 22; n < length - 15; n += 18) this.batch('lane-marks', this.cube, trim, a.x + (horizontal ? n : 0), 1.34, a.y + (horizontal ? 0 : n), horizontal ? 7 : .7, .08, horizontal ? .7 : 7);
+    }
+    // Missing streets stay visible as faint, selectable strips so they can be rebuilt from the view.
+    if (layout) for (const r of ROADS.filter(r => !layout.roads.includes(r.key))) {
+      const a = NODES[r.a], b = NODES[r.b], horizontal = a.y === b.y, length = Math.hypot(a.x - b.x, a.y - b.y);
+      const strip = this.box(this.scene, (a.x + b.x) / 2, .5, (a.y + b.y) / 2, horizontal ? length - 24 : 18, .3, horizontal ? 18 : length - 24, this.mat('#6b8071'));
+      strip.userData.selection = { kind: 'road', id: ROADS.indexOf(r) }; this.selectable.push(strip);
     }
     for (const n of NODES) this.batch('junctions', this.cube, asphalt, n.x, 1.06, n.y, 22, .5, 22);
     for (const index of [10, 13, 16, 28, 31, 34, 37, 40, 43]) {
@@ -235,11 +241,13 @@ export class CityScene {
     this.scene.add(bus); return bus;
   }
   private buildClosure() {
-    const a = NODES[30], b = NODES[31]; this.closure.position.set((a.x + b.x) / 2, 0, a.y);
     const bar = this.mat('#e9b384'), white = this.mat('#e6d9b5');
-    for (const z of [-9, 9]) this.box(this.closure, 0, 4, z, 2, 8, 2, white);
-    this.box(this.closure, 0, 7, 0, 3, 4, 24, bar);
-    for (const z of [-8, 0, 8]) this.box(this.closure, 1.6, 7, z, .2, 4.1, 3, white);
+    for (const road of ROADS.filter(r => CLOSED_ROADS.includes(r.key))) {
+      const x = (NODES[road.a].x + NODES[road.b].x) / 2, y = NODES[road.a].y;
+      for (const z of [-9, 9]) this.box(this.closure, x, 4, y + z, 2, 8, 2, white);
+      this.box(this.closure, x, 7, y, 3, 4, 24, bar);
+      for (const z of [-8, 0, 8]) this.box(this.closure, x + 1.6, 7, y + z, .2, 4.1, 3, white);
+    }
   }
   private put(mesh: THREE.InstancedMesh, id: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw = 0) {
     this.dummy.position.set(x, y, z); this.dummy.rotation.set(0, yaw, 0); this.dummy.scale.set(sx, sx ? sy : 0, sx ? sz : 0); this.dummy.updateMatrix(); mesh.setMatrixAt(id, this.dummy.matrix); mesh.userData.visibleInstances[id] = sx > 0 ? 1 : 0;
@@ -268,7 +276,7 @@ export class CityScene {
     for (const mesh of [shown.body, shown.head, shown.cars, shown.cabins]) mesh.computeBoundingSphere();
     for (let i = 0; i < this.buses.length; i++) {
       const bus = s.buses[i], model = this.buses[i]; model.visible = !!bus;
-      if (bus) { const next = NODES[BUS_ROUTE[(bus.routeIndex + 1) % BUS_ROUTE.length]]; model.position.set(bus.x - 3, 0, bus.y + 3); const desired = Math.atan2(next.x - bus.x, next.y - bus.y); model.rotation.y += Math.atan2(Math.sin(desired - model.rotation.y), Math.cos(desired - model.rotation.y)) * .2; const door = model.getObjectByName('door')!; door.position.z = bus.dwell > 0 ? 3 : 7; }
+      if (bus) { const next = NODES[BUS_ROUTE[nextOnLoop(bus)]]; model.position.set(bus.x - 3 * bus.direction, 0, bus.y + 3 * bus.direction); const desired = Math.atan2(next.x - bus.x, next.y - bus.y); model.rotation.y += Math.atan2(Math.sin(desired - model.rotation.y), Math.cos(desired - model.rotation.y)) * .2; const door = model.getObjectByName('door')!; door.position.z = bus.dwell > 0 ? 3 : 7; }
     }
     this.closure.visible = s.policies.roadClosed; this.route.visible = display.busRoute; this.labels.visible = display.labels;
     this.marker.visible = !!selected;

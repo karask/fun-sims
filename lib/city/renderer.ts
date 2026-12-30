@@ -1,5 +1,5 @@
 import { translate, type Language } from '../i18n/translate';
-import { BUS_ROUTE, CLOSED_ROAD, CityEngine, HEIGHT, Layer, NODES, Point, ROADS, WIDTH } from './engine';
+import { BUS_ROUTE, CLOSED_ROADS, CityEngine, HEIGHT, Layer, NODES, Point, ROADS, WIDTH } from './engine';
 export interface Camera { x: number; y: number; zoom: number }
 export type Selection = { kind: 'citizen' | 'building' | 'road' | 'stop'; id: number } | null;
 export interface Display { language?: Language; layer: Layer; labels: boolean; busRoute: boolean; selection: Selection; follow: boolean }
@@ -14,16 +14,23 @@ export function drawCity(ctx: CanvasRenderingContext2D, width: number, height: n
   ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale);
   ctx.fillStyle = '#1b2c2e'; ctx.fillRect(52, 52, 1127, 747);
   ctx.lineCap = 'round';
+  // Streets respond along their whole length, not only at the midpoint.
+  const roadHits = (road: (typeof ROADS)[number]) => { const a = NODES[road.a], b = NODES[road.b], id = ROADS.indexOf(road); for (const t of [.2, .35, .5, .65, .8]) hits.push({ kind: 'road', id, x: (a.x + (b.x - a.x) * t) * scale + ox, y: (a.y + (b.y - a.y) * t) * scale + oy, radius: 12 * scale }); };
   // The map is a direct view of the road graph used for movement and route planning.
+  for (const road of ROADS.filter(r => !s.roads.includes(r.key))) {
+    const a = NODES[road.a], b = NODES[road.b];
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = '#6e828266'; ctx.lineWidth = 2; ctx.setLineDash([3, 9]); ctx.stroke(); ctx.setLineDash([]);
+    roadHits(road);
+  }
   for (const road of ROADS.filter(r => s.roads.includes(r.key))) {
     const selected = display.selection?.kind === 'road' && ROADS[display.selection.id]?.key === road.key;
     const a = NODES[road.a], b = NODES[road.b], load = engine.roadLoad(road.key);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = '#3b4a49'; ctx.lineWidth = 30; ctx.stroke();
     ctx.strokeStyle = display.layer === 'traffic' ? (load > 3 ? '#b87357' : load > 1 ? '#8b8151' : '#334c48') : display.layer === 'pollution' ? (load > 2 ? '#916e53' : load ? '#596047' : '#2b4143') : '#26393c'; ctx.lineWidth = 22; ctx.stroke();
     if (selected) { ctx.strokeStyle = '#f1d29b'; ctx.lineWidth = 24; ctx.stroke(); }
-    hits.push({ kind: 'road', id: ROADS.indexOf(road), x: (a.x + b.x) / 2 * scale + ox, y: (a.y + b.y) / 2 * scale + oy, radius: 10 * scale });
+    roadHits(road);
     ctx.strokeStyle = '#6e82823b'; ctx.lineWidth = 1; ctx.setLineDash([7, 9]); ctx.stroke(); ctx.setLineDash([]);
-    if (s.policies.roadClosed && road.key === CLOSED_ROAD) {
+    if (s.policies.roadClosed && CLOSED_ROADS.includes(road.key)) {
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
       ctx.strokeStyle = '#f0a27e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 6, y - 13); ctx.lineTo(x + 6, y + 13); ctx.moveTo(x + 6, y - 13); ctx.lineTo(x - 6, y + 13); ctx.stroke();
     }

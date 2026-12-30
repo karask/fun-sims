@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
-import { BUILDINGS, BUS_ROUTE, BUS_STOPS, CLOSED_ROAD, CityEngine, HEIGHT, NODES, WIDTH, edgeKey } from '../lib/city/engine';
+import { BUILDINGS, BUS_CAPACITY, BUS_ROUTE, BUS_STOPS, CLOSED_ROAD, CityEngine, HEIGHT, NODES, WIDTH, edgeKey } from '../lib/city/engine';
 
 let passed = 0;
 function test(name: string, run: () => void) { run(); passed++; console.log(`PASS ${name}`); }
 function invariants(city: CityEngine) {
   const s = city.state;
   assert.ok(Number.isFinite(s.time) && Number.isFinite(s.treasury));
-  assert.equal(s.citizens.length, BUILDINGS.filter(b => b.kind === 'home').length * 8);
+  assert.ok(s.citizens.length >= BUILDINGS.filter(b => b.kind === 'home').length * 8);
+  for (const home of s.buildings.filter(b => b.kind === 'home')) assert.ok(s.citizens.filter(c => c.active && c.home === home.id).length <= home.capacity, `${home.name} is overcrowded`);
   for (const c of s.citizens) {
     for (const key of ['x', 'y', 'money', 'energy', 'hunger', 'happiness'] as const) assert.ok(Number.isFinite(c[key]), `${c.name}: invalid ${key}`);
     assert.ok(c.x >= 0 && c.x <= WIDTH && c.y >= 0 && c.y <= HEIGHT);
     for (const key of ['energy', 'hunger', 'happiness'] as const) assert.ok(c[key] >= 0 && c[key] <= 100);
     if (c.trip?.stage === 'riding') assert.ok(s.buses.some(bus => bus.id === c.trip?.busId && bus.riders.includes(c.id)), 'Passenger lost their bus');
   }
-  for (const bus of s.buses) { assert.ok(bus.riders.length <= 22); assert.equal(new Set(bus.riders).size, bus.riders.length); for (const id of bus.riders) assert.equal(s.citizens[id].trip?.busId, bus.id); }
+  for (const bus of s.buses) { assert.ok(bus.riders.length <= BUS_CAPACITY); assert.equal(new Set(bus.riders).size, bus.riders.length); for (const id of bus.riders) assert.equal(s.citizens[id].trip?.busId, bus.id); }
 }
 
 test('town initializes with homes, assigned work, and a connected bus loop', () => {

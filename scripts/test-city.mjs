@@ -7,3 +7,5 @@ await build({ entryPoints: ['tests/city-scene.test.ts'], outfile: '.cache/city-s
 await import('../.cache/city-scene.test.mjs?' + Date.now());
 await build({ entryPoints: ['tests/city-growth.test.ts'], outfile: '.cache/city-growth.test.mjs', bundle: true, platform: 'node', format: 'esm', logLevel: 'warning' });
 await import('../.cache/city-growth.test.mjs?' + Date.now());
+await build({ entryPoints: ['tests/city-balance.test.ts'], outfile: '.cache/city-balance.test.mjs', bundle: true, platform: 'node', format: 'esm', logLevel: 'warning' });
+await import('../.cache/city-balance.test.mjs?' + Date.now());
