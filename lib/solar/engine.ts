@@ -1,7 +1,9 @@
+import { planMarsTransfer } from './transfer';
 /** Distances: AU; time: days; mass: solar masses; coordinates: J2000 ecliptic.
  * JPL approximate positions, Table 1 (1800–2050): https://ssd.jpl.nasa.gov/planets/approx_pos.html
  * GM and units: https://ssd.jpl.nasa.gov/astro_par.html
- * Moon orbits are illustrative circular models, not ephemerides. */
+ * Moon orbits are circular models, not ephemerides. The Moon starts at its J2000 mean longitude
+ * (218.316°), so its phases are right to within about a day; other moons' phases are illustrative. */
 export type Vec = [number, number, number];
 export type Mode = 'explore' | 'experiment';
 export type BodyKind = 'star' | 'planet' | 'moon' | 'comet' | 'probe';
@@ -25,7 +27,7 @@ export const PLANETS: Elements[] = [
  {id:'neptune',name:'Neptune',color:'#658de4',mass:5.149e-5,radius:24622,elements:[30.06992276,.00859048,1.77004347,-55.12002969,44.96476227,131.78422574],rates:[.00026291,.00005105,.00035372,218.45945325,-.32241464,-.00508664],description:'The outermost major planet, with a long and nearly circular orbit.'},
 ];
 export const MOONS = [
- {id:'moon',name:'Moon',parent:'earth',color:'#c7ccda',mass:3.694e-8,radius:1737.4,distance:384400,period:27.3217,inclination:5.145,phase:.6},
+ {id:'moon',name:'Moon',parent:'earth',color:'#c7ccda',mass:3.694e-8,radius:1737.4,distance:384400,period:27.321661,inclination:5.145,phase:3.81034},
  {id:'io',name:'Io',parent:'jupiter',color:'#e1cd83',mass:4.49e-8,radius:1821.6,distance:421700,period:1.7691,inclination:2,phase:1.5},
  {id:'europa',name:'Europa',parent:'jupiter',color:'#d4c0a3',mass:2.413e-8,radius:1560.8,distance:671100,period:3.5512,inclination:2,phase:3.1},
  {id:'ganymede',name:'Ganymede',parent:'jupiter',color:'#a9a295',mass:7.45e-8,radius:2634.1,distance:1070400,period:7.1546,inclination:2,phase:4.2},
@@ -70,6 +72,17 @@ export function energy(bodies: Body[]) {
 }
 export type Scenario = 'earth-speed'|'jupiter-comet'|'binary'|'mars-launch';
 export const TIMELINE_LIMIT = 240;
+export const TRAIL_LIMIT = 400;
+/** Trail points are spaced by how far the path bends, so every orbit gets a full loop: 400 × 1.2° = 480°. */
+const TRAIL_BEND = 1.2*Math.PI/180;
+/** Rewound trails stop where the recording is too sparse to draw the curve. */
+const REWIND_BEND = .4;
+const bend=(a:Vec,b:Vec)=>{const size=length(a)*length(b);return size?Math.acos(Math.max(-1,Math.min(1,(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/size))):0;};
+function extendTrail(b:Body){
+ const n=b.trail.length;
+ if(n>1&&bend(sub(b.trail[n-1],b.trail[n-2]),sub(b.p,b.trail[n-1]))<TRAIL_BEND)return;
+ b.trail.push([...b.p]);if(b.trail.length>TRAIL_LIMIT)b.trail.shift();
+}
 export interface SolarFrame {
  day:number; mode:Mode; bodies:Body[]; baseline:Body[]|null; baselineDay:number;
  speed:number; nextId:number; selected:string; referenceEnergy:number; events:string[];
@@ -95,17 +108,17 @@ export class SolarEngine {
  collisions(bodies=this.bodies){const visible=bodies===this.bodies;for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
   let a=bodies[i],b=bodies[j];if(length(sub(a.p,b.p))>(a.radius+b.radius)/AU_KM)continue;
   if(b.mass>a.mass||b.mass===a.mass&&b.radius>a.radius){[a,b]=[b,a];bodies[i]=a;bodies[j]=b;}
-  const mass=a.mass+b.mass;if(mass>0){a.p=scale(add(scale(a.p,a.mass),scale(b.p,b.mass)),1/mass);a.v=scale(add(scale(a.v,a.mass),scale(b.v,b.mass)),1/mass);}a.mass=mass;a.radius=Math.cbrt(a.radius**3+b.radius**3);if(visible&&this.selected===b.id)this.selected=a.id;bodies.splice(j--,1);if(visible)this.events=[`${b.name} collided with ${a.name}.`,...this.events].slice(0,5);
+  const mass=a.mass+b.mass;if(mass>0){a.p=scale(add(scale(a.p,a.mass),scale(b.p,b.mass)),1/mass);a.v=scale(add(scale(a.v,a.mass),scale(b.v,b.mass)),1/mass);}a.mass=mass;a.radius=Math.cbrt(a.radius**3+b.radius**3);if(visible&&this.selected===b.id)this.selected=a.id;bodies.splice(j--,1);if(visible)this.events=[`${b.name} ${b.kind==='probe'?'reached':'collided with'} ${a.name}.`,...this.events].slice(0,5);
  }}
  tick(requestedDays:number,maxSteps=240){if(this.paused||requestedDays<=0)return 0;this.branch();let advanced=0;
   if(this.mode==='explore'){advanced=Math.min(requestedDays,MAX_DAY-this.day);this.day+=advanced;this.bodies=referenceBodies(this.day);if(this.day>=MAX_DAY){this.paused=true;this.events=['Reference date limit reached. Choose an earlier date or enter Experiment.'];}}
   else {this.collisions();if(this.baseline)this.collisions(this.baseline);for(let n=0;n<maxSteps&&advanced<requestedDays;n++){let dt=Math.min(.25,requestedDays-advanced);for(const system of [this.bodies,...(this.baseline?[this.baseline]:[])])for(let i=0;i<system.length;i++)for(let j=i+1;j<system.length;j++){const a=system[i],b=system[j],mass=a.mass+b.mass;if(mass<=0)continue;const r=length(sub(a.p,b.p)),v=length(sub(a.v,b.v));dt=Math.min(dt,.035*Math.sqrt(r*r*r/(G*mass)),.05*r/Math.max(1e-10,v));}dt=Math.max(Math.min(dt,requestedDays-advanced),Math.min(1e-6,requestedDays-advanced));integrate(this.bodies,dt);if(this.baseline){integrate(this.baseline,dt);this.collisions(this.baseline);}this.day+=dt;advanced+=dt;this.collisions();if(this.bodies.some(b=>[...b.p,...b.v].some(v=>!Number.isFinite(v)))){this.paused=true;this.events=['Calculation limit reached. Reset the system to continue.'];break;}}}
-  if(this.day-this.lastSample>=.2){const selected=this.bodies.find(b=>b.id===this.selected);this.history.push({day:this.day,speed:selected?length(selected.v)*KM_S:0,energy:energy(this.bodies)});if(this.history.length>180)this.history.shift();if(this.mode==='experiment')for(const b of [...this.bodies,...(this.baseline??[])]){b.trail.push([...b.p]);if(b.trail.length>400)b.trail.shift();}this.lastSample=this.day;}if(this.mode==='experiment'&&(!this.timeline.length||this.day-this.timeline[this.cursor].day>=.5))this.record('sample');return advanced;
+  if(this.day-this.lastSample>=.2){const selected=this.bodies.find(b=>b.id===this.selected);this.history.push({day:this.day,speed:selected?length(selected.v)*KM_S:0,energy:energy(this.bodies)});if(this.history.length>180)this.history.shift();if(this.mode==='experiment')for(const b of [...this.bodies,...(this.baseline??[])])extendTrail(b);this.lastSample=this.day;}if(this.mode==='experiment'&&(!this.timeline.length||this.day-this.timeline[this.cursor].day>=.5))this.record('sample');return advanced;
  }
- scenario(id: Scenario){const epoch=Math.min(MAX_DAY-365,Math.max(MIN_DAY,this.day));this.reset(epoch);this.experiment();
+ scenario(id: Scenario){const transfer=id==='mars-launch'?planMarsTransfer(this.day):null;const epoch=transfer?.day??Math.min(MAX_DAY-365,Math.max(MIN_DAY,this.day));this.reset(epoch);this.experiment();
   if(id==='earth-speed'){this.velocity('earth',1.35);this.selected='earth';this.speed=30;}
   if(id==='jupiter-comet'){const j=this.bodies.find(b=>b.id==='jupiter')!;this.launch(add(j.p,[-.35,-.13,.015]),add(j.v,[.009,.003,0]),'comet');this.speed=5;}
-  if(id==='mars-launch'){const e=this.bodies.find(b=>b.id==='earth')!;const radial=scale(sub(e.p,this.bodies.find(b=>b.id==='sun')!.p),1/length(sub(e.p,this.bodies.find(b=>b.id==='sun')!.p)));this.launch(add(e.p,scale(radial,.006)),scale(e.v,1.10),'probe');this.speed=10;this.events.unshift('Illustrative Mars transfer attempt. Compare launch timing and speed; arrival is not guaranteed.');}
+  if(transfer){const e=this.bodies.find(b=>b.id==='earth')!;this.launch(add(e.p,transfer.offset),add(e.v,transfer.velocity),'probe');this.speed=10;this.events.unshift(`Launch window found: ${dayDate(transfer.day)}. Mars is ${transfer.flightDays} days away.`);}
   if(id==='binary'){const sep=4,m1=1,m2=.7,w=Math.sqrt(G*(m1+m2)/sep**3);this.bodies=[{id:'sun',name:'Sun',kind:'star',color:'#ffcb76',mass:m1,radius:695700,p:[-sep*m2/(m1+m2),0,0],v:[0,-sep*m2/(m1+m2)*w,0],trail:[]},{id:'second-star',name:'Companion star',kind:'star',color:'#ffa780',mass:m2,radius:520000,p:[sep*m1/(m1+m2),0,0],v:[0,sep*m1/(m1+m2)*w,0],trail:[]},{id:'test-planet',name:'Test planet',kind:'planet',color:'#7ba9e5',mass:3e-6,radius:6371,p:[12,0,0],v:[0,Math.sqrt(G*1.7/12),0],trail:[]}];this.selected='test-planet';this.speed=100;this.baseline=cloneBodies(this.bodies);this.baselineDay=this.day;this.timeline=[];this.cursor=-1;this.changed('Binary stars with a distant test planet.');}
   this.paused=true;
  }
@@ -119,14 +132,30 @@ export class SolarEngine {
  }
  private branch(){if(this.cursor<this.timeline.length-1)this.timeline=this.timeline.slice(0,this.cursor+1);}
  private beforeEdit(){this.branch();this.record('before-edit');}
- private record(kind:SolarFrame['kind']){if(this.mode!=='experiment')return;this.branch();this.timeline.push(this.frame(kind));if(this.timeline.length>TIMELINE_LIMIT)this.timeline.shift();this.cursor=this.timeline.length-1;}
+ private record(kind:SolarFrame['kind']){if(this.mode!=='experiment')return;this.branch();this.timeline.push(this.frame(kind));if(this.timeline.length>TIMELINE_LIMIT)this.thin();this.cursor=this.timeline.length-1;}
+ /** Make room by dropping the checkpoint missed least: spacing grows with age, so rewind
+  * reaches the start of the experiment and stays fine near the present. Edits are kept for undo
+  * unless they would crowd out the recording. */
+ private thin(){
+  const t=this.timeline,now=t[t.length-1].day;
+  if(t.filter(f=>f.kind==='sample').length<TIMELINE_LIMIT/2){t.shift();return;}
+  let drop=0,least=Infinity;
+  for(let i=1;i<t.length-1;i++){if(t[i].kind!=='sample')continue;const cost=(t[i+1].day-t[i-1].day)/Math.max(1e-9,now-t[i-1].day);if(cost<least){least=cost;drop=i;}}
+  t.splice(drop,1);
+ }
+ /** The recorded run up to now, going back only while it is dense enough to follow this body's curve. */
+ private recorded(field:'bodies'|'baseline',id:string){
+  const run:{day:number;body:Body;frame:SolarFrame}[]=[];
+  for(let i=this.cursor;i>=0&&run.length<TRAIL_LIMIT;i--){const frame=this.timeline[i],body=frame[field]?.find(b=>b.id===id);if(!body||run.length&&bend(body.v,run[run.length-1].body.v)>REWIND_BEND)break;run.push({day:frame.day,body,frame});}
+  return run.reverse();
+ }
  rewind(index:number){
   if(!Number.isInteger(index)||index<0||index>=this.timeline.length)return;
   // Preserve the live tip before leaving it, including time since the last checkpoint.
-  if(this.cursor===this.timeline.length-1&&this.day!==this.timeline[this.cursor].day){const full=this.timeline.length===TIMELINE_LIMIT;this.record('sample');if(full)index=Math.max(0,index-1);}
+  if(this.cursor===this.timeline.length-1&&this.day!==this.timeline[this.cursor].day){const target=this.timeline[index];this.record('sample');index=this.timeline.indexOf(target);if(index<0)index=Math.max(0,this.timeline.findLastIndex(f=>f.day<=target.day));}
   this.cursor=index;this.apply(this.timeline[index]);
-  for(const field of ['bodies','baseline'] as const)for(const body of this[field]??[])body.trail=this.timeline.slice(0,index+1).flatMap(f=>{const b=f[field]?.find(b=>b.id===body.id);return b?[[...b.p] as Vec]:[];});
-  this.history=this.timeline.slice(0,index+1).map(f=>({day:f.day,speed:length(f.bodies.find(b=>b.id===this.selected)?.v??[0,0,0])*KM_S,energy:energy(f.bodies)})).slice(-180);
+  for(const field of ['bodies','baseline'] as const)for(const body of this[field]??[])body.trail=this.recorded(field,body.id).map(r=>[...r.body.p] as Vec);
+  this.history=this.recorded('bodies',this.selected).slice(-180).map(r=>({day:r.day,speed:length(r.body.v)*KM_S,energy:energy(r.frame.bodies)}));
  }
  get undoIndex(){for(let i=this.cursor-1;i>=0;i--)if(this.timeline[i].kind==='before-edit')return i;return -1;}
  undo(){if(this.undoIndex>=0)this.rewind(this.undoIndex);}
@@ -134,6 +163,6 @@ export class SolarEngine {
  separation(id:string){const a=this.bodies.find(b=>b.id===id),b=this.baseline?.find(b=>b.id===id);return a&&b?length(sub(a.p,b.p))*AU_KM:null;}
  snapshot():SolarSave{return {format:'solar-lab',version:1,state:this.frame('sample',true),timeline:this.timeline.map(f=>({...f,bodies:cloneBodies(f.bodies),baseline:f.baseline?cloneBodies(f.baseline):null,events:[...f.events]})),cursor:this.cursor,lastSample:Number.isFinite(this.lastSample)?this.lastSample:null,history:this.history.map(h=>({...h}))};}
  /** Only call after validateSolarSave; imported data is checked before any live mutation. */
- restore(save:SolarSave){this.apply(save.state);this.timeline=save.timeline.map(f=>({...f,bodies:cloneBodies(f.bodies),baseline:f.baseline?cloneBodies(f.baseline):null,events:[...f.events]}));this.cursor=save.cursor;this.lastSample=save.lastSample??-Infinity;this.history=save.history.map(h=>({...h}));}
+ restore(save:SolarSave){this.apply(save.state);if(this.mode==='explore')this.bodies=referenceBodies(this.day);this.timeline=save.timeline.map(f=>({...f,bodies:cloneBodies(f.bodies),baseline:f.baseline?cloneBodies(f.baseline):null,events:[...f.events]}));this.cursor=save.cursor;this.lastSample=save.lastSample??-Infinity;this.history=save.history.map(h=>({...h}));}
 
 }
