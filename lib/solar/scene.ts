@@ -69,8 +69,8 @@ export function createSolarScene(onTextureError:()=>void,loadTextures=true){
   // Rebuild lightweight paths only at physics sample / UI-state changes, not every frame.
   const stamp=`${engine.day.toFixed(1)}:${display.orbits}:${display.ghosts}:${display.moons}:${range<.15}:${engine.cursor}:${engine.bodies.length}`;
   if(stamp!==trailStamp){trailStamp=stamp;clear(trailGroup);
-   if(display.orbits&&engine.mode==='experiment')for(const b of engine.bodies)if(b.trail.length>1&&(b.kind!=='moon'||display.moons&&range<.15))trailGroup.add(path(b.trail,b.color,.65));
-   if(display.ghosts&&engine.baseline)for(const b of engine.baseline)if(b.trail.length>1&&(b.kind!=='moon'||display.moons&&range<.15)){const line=path(b.trail,'#7ee8d5',.42,true);(line.material as THREE.LineDashedMaterial).dashSize=range*.025;(line.material as THREE.LineDashedMaterial).gapSize=range*.018;trailGroup.add(line);}
+   if(display.orbits&&engine.mode==='experiment')for(const b of engine.bodies)if(b.trail.length&&(b.kind!=='moon'||display.moons&&range<.15))trailGroup.add(path([...b.trail,b.p],b.color,.65));
+   if(display.ghosts&&engine.baseline)for(const b of engine.baseline)if(b.trail.length&&(b.kind!=='moon'||display.moons&&range<.15)){const line=path([...b.trail,b.p],'#7ee8d5',.42,true);(line.material as THREE.LineDashedMaterial).dashSize=range*.025;(line.material as THREE.LineDashedMaterial).gapSize=range*.018;trailGroup.add(line);}
    if(display.orbits&&engine.mode==='explore'&&display.moons&&range<.15)for(const m of MOONS){const p=engine.bodies.find(b=>b.id===m.parent);if(p)trailGroup.add(path(Array.from({length:121},(_,i)=>{const a=i/120*Math.PI*2,r=m.distance/AU_KM,inc=m.inclination*Math.PI/180;return[p.p[0]+r*Math.cos(a),p.p[1]+r*Math.sin(a)*Math.cos(inc),p.p[2]+r*Math.sin(a)*Math.sin(inc)];}),m.color,.4));}
   }
   clear(arrowGroup);

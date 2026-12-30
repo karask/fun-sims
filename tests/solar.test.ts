@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SolarEngine, Body, Vec, G, MAX_DAY, MIN_DAY, KM_S, dateDay, position, PLANETS, length, sub, energy, integrate } from '../lib/solar/engine';
+import { SolarEngine, referenceBodies, Body, Vec, G, MAX_DAY, MIN_DAY, KM_S, dateDay, position, PLANETS, length, sub, energy, integrate } from '../lib/solar/engine';
 let passed=0;
 function test(name:string,fn:()=>void){fn();passed++;console.log(`PASS solar: ${name}`);}
 const point=(id:string,mass:number,p:Vec,v:Vec,radius=1):Body=>({id,name:id,kind:'planet',mass,p,v,radius,color:'#fff',trail:[]});
@@ -23,4 +23,18 @@ test('undo restores pre-edit state, and resetting comparison is itself undoable'
 test('imports reject malformed, oversized, nonfinite, duplicate-body and future-version data',()=>{const s=new SolarEngine(0);s.experiment();const pristine=JSON.stringify(s.snapshot());for(const mutate of [(x:any)=>x.version=2,(x:any)=>x.state.bodies[0].p=[NaN,0,0],(x:any)=>x.state.bodies.push(x.state.bodies[0]),(x:any)=>x.cursor=999,(x:any)=>x.state.bodies[0].trail=Array(401).fill([0,0,0]),(x:any)=>x.timeline=Array(241).fill(x.timeline[0]),(x:any)=>x.state.bodies[0].color='url(http://bad)']){const save=JSON.parse(pristine);mutate(save);assert.throws(()=>validateSolarSave(save));assert.equal(JSON.stringify(s.snapshot()),pristine);}assert.throws(()=>parseSolarSave('{bad'));assert.throws(()=>parseSolarSave(' '.repeat(12*1024*1024+1)));});
 test('timeline stays bounded and physical collisions can be undone by rewind',()=>{const s=new SolarEngine(0);s.scenario('binary');for(let i=0;i<130;i++)s.velocity('test-planet',1);assert.equal(s.timeline.length,240);s.move('test-planet',[...s.bodies[0].p]);assert.equal(s.bodies.length,2);s.undo();assert.equal(s.bodies.length,3);assert.ok(s.bodies.every(b=>b.trail.length<=240));assert.doesNotThrow(()=>validateSolarSave(s.snapshot()));});
 test('binary baseline starts at the binary setup and reset clears all experiment history',()=>{const s=new SolarEngine(0);s.scenario('binary');assert.deepEqual(s.baseline,s.bodies);s.reset(0);assert.equal(s.baseline,null);assert.equal(s.timeline.length,0);assert.equal(s.cursor,-1);assert.doesNotThrow(()=>parseSolarSave(JSON.stringify(s.snapshot())));});
+test('the Moon is opposite the Sun on real full-moon dates and beside it at new moon',()=>{
+ const elongation=(utc:string)=>{const b=referenceBodies((Date.parse(utc)-Date.UTC(2000,0,1,12))/86400000),at=(id:string)=>b.find(b=>b.id===id)!.p,m=sub(at('moon'),at('earth')),s=sub(at('sun'),at('earth'));return Math.acos((m[0]*s[0]+m[1]*s[1]+m[2]*s[2])/length(m)/length(s))*180/Math.PI;};
+ // Total lunar and solar eclipses pin the true phase. One day of lunar motion against the Sun is 12.2°.
+ for(const full of ['2000-01-21T04:44Z','2018-01-31T13:30Z','2025-03-14T06:59Z','2025-09-07T18:12Z'])assert.ok(elongation(full)>180-12.2,`${full}: ${elongation(full)}`);
+ for(const dark of ['1999-08-11T11:03Z','2017-08-21T18:26Z','2024-04-08T18:17Z'])assert.ok(elongation(dark)<12.2,`${dark}: ${elongation(dark)}`);
+});
+test('the Mars launch reaches Mars from any starting date and playback speed',()=>{for(const [date,speed] of [['2026-12-30',10],['1800-01-02',100],['2049-12-30',365]] as const){const s=new SolarEngine(dateDay(date));s.scenario('mars-launch');const probe=s.selected,start=s.day;assert.ok(start>=MIN_DAY&&start<MAX_DAY);if(date==='2026-12-30')assert.ok(start>=dateDay(date)&&start<dateDay(date)+800);s.baseline=null;s.paused=false;while(s.day<start+360&&s.bodies.some(b=>b.id===probe))s.tick(speed/60);assert.equal(s.events[0],'Probe 1 reached Mars.');assert.equal(s.selected,'mars');}});
+test('rewind reaches the start of a long experiment while staying fine near the present',()=>{const s=new SolarEngine(0);s.scenario('binary');s.paused=false;const start=s.day;for(let i=0;i<3000;i++)s.tick(100/60);
+ assert.ok(s.timeline.length<=240);assert.equal(s.timeline[0].day,start);const days=s.timeline.map(f=>f.day),now=days.at(-1)!;assert.ok(days.every((d,i)=>!i||d>=days[i-1]));
+ for(let i=1;i<days.length;i++)assert.ok(days[i]-days[i-1]<Math.max(5,.12*(now-days[i-1])),`gap ${days[i]-days[i-1]} at age ${now-days[i]}`);
+ assert.doesNotThrow(()=>validateSolarSave(s.snapshot()));const middle=s.timeline[100];s.tick(.1);s.rewind(100);assert.ok(Math.abs(s.day-middle.day)<=.12*(now-middle.day));assert.doesNotThrow(()=>validateSolarSave(s.snapshot()));});
+test('trails cover a full orbit at ordinary speeds, live and after rewinding',()=>{const s=new SolarEngine(0);s.experiment();s.bodies=s.bodies.filter(b=>b.kind!=='moon');s.baseline=null;
+ const swept=()=>{const t=s.bodies.find(b=>b.id==='earth')!.trail;let a=0;for(let i=1;i<t.length;i++){const p=t[i-1],q=t[i];a+=Math.atan2(p[0]*q[1]-p[1]*q[0],p[0]*q[0]+p[1]*q[1]);}return a*180/Math.PI;};
+ for(let i=0;i<400*6;i++)s.tick(1/6);assert.ok(swept()>360,`live ${swept()}`);assert.ok(s.bodies.every(b=>b.trail.length<=400));s.rewind(s.cursor-1);assert.ok(swept()>330,`rewound ${swept()}`);});
 console.log(`TOTAL ${passed} solar checks passed.`);

@@ -16,3 +16,19 @@
 @media(max-width:767px){.solar-shell .solar-zoom{left:14px;right:auto;bottom:94px}.solar-shell .solar-ghost-legend{top:78px}.solar-shell .solar-tools{top:102px!important}}
 .solar-shell .solar-workspace{background:radial-gradient(ellipse at top right,#1b2b452e,transparent 65%),#101620}.solar-shell .solar-topbar{height:auto;min-height:57px;flex:none}.solar-shell .solar-world{min-height:410px}.solar-shell .solar-footer{color:#8397b4}
 @media(max-width:767px){.solar-shell .solar-world{min-height:550px}.solar-shell .solar-topbar{padding:9px 8px;gap:7px;flex-wrap:wrap}.solar-shell .solar-inspector{max-height:200px}}
+/* The view gets the space; everything around it stays compact. */
+.solar-shell .solar-workspace .topbar{height:60px;min-height:60px}
+.solar-shell .solar-workspace .page-heading{padding:12px 0}
+.solar-shell .solar-workspace .page-heading h1{font-size:23px}
+.solar-shell .solar-workspace .page-heading p{display:none}
+.solar-shell .solar-footer{padding:8px 1px;min-height:34px}
+.solar-shell .solar-topbar{min-height:48px}
+.solar-shell .solar-metrics{padding:9px 4px 11px}
+.solar-shell .solar-metrics strong{font-size:22px;margin-top:3px}
+.solar-shell .solar-metrics p{margin-top:2px}
+.solar-shell .solar-chart svg{height:26px;margin-top:2px}
+.solar-shell .solar-timeline{padding:7px 20px}
+.solar-shell .solar-panel.is-expanded{position:fixed;inset:0;z-index:40;border:0;border-radius:0;min-height:0;overflow:auto;background:#0b101a}
+.solar-shell .solar-panel.is-expanded .solar-metrics{display:none}
+@media(min-width:768px){.solar-shell .solar-inspector{max-height:calc(100% - 178px)}}
+@media(max-width:767px){.solar-shell .solar-workspace .page-heading{padding:10px 0}.solar-shell .solar-workspace .page-heading h1{font-size:20px}.solar-shell .solar-panel{min-height:0}.solar-shell .solar-timeline{padding:8px 12px}.solar-shell .solar-panel.is-expanded .solar-world{min-height:420px}}
