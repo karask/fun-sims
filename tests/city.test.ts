@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
-import { BUILDINGS, BUS_CAPACITY, BUS_ROUTE, BUS_STOPS, CLOSED_ROAD, CityEngine, HEIGHT, NODES, WIDTH, edgeKey } from '../lib/city/engine';
+import { BUILDINGS, BUS_CAPACITY, BUS_ROUTE, BUS_STOPS, CLOSED_ROAD, CityEngine, NODES, cityBounds, edgeKey } from '../lib/city/engine';
 
 let passed = 0;
 function test(name: string, run: () => void) { run(); passed++; console.log(`PASS ${name}`); }
 function invariants(city: CityEngine) {
-  const s = city.state;
+  const s = city.state, bounds = cityBounds(s.buildings);
   assert.ok(Number.isFinite(s.time) && Number.isFinite(s.treasury));
   assert.ok(s.citizens.length >= BUILDINGS.filter(b => b.kind === 'home').length * 8);
   for (const home of s.buildings.filter(b => b.kind === 'home')) assert.ok(s.citizens.filter(c => c.active && c.home === home.id).length <= home.capacity, `${home.name} is overcrowded`);
   for (const c of s.citizens) {
     for (const key of ['x', 'y', 'money', 'energy', 'hunger', 'happiness'] as const) assert.ok(Number.isFinite(c[key]), `${c.name}: invalid ${key}`);
-    assert.ok(c.x >= 0 && c.x <= WIDTH && c.y >= 0 && c.y <= HEIGHT);
+    assert.ok(c.x >= bounds.minX && c.x <= bounds.maxX && c.y >= bounds.minY && c.y <= bounds.maxY);
     for (const key of ['energy', 'hunger', 'happiness'] as const) assert.ok(c[key] >= 0 && c[key] <= 100);
     if (c.trip?.stage === 'riding') assert.ok(s.buses.some(bus => bus.id === c.trip?.busId && bus.riders.includes(c.id)), 'Passenger lost their bus');
   }

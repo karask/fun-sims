@@ -39,7 +39,7 @@ test('no tax drains the treasury and cuts services; a heavy tax drives employers
   assert.ok(heavy.city.metrics().happiness > heavy.happiness + 10); assert.ok(heavy.city.state.buildings.filter(b => b.kind === 'office' && b.open).length >= 5, 'Employers return once taxes fall');
 });
 test('residents need shops and parks', () => {
-  const hungry = simulate(DAYS, {}, without('shop')), grey = simulate(DAYS, {}, without('park'));
+  const hungry = simulate(DAYS, { growth: false }, without('shop')), grey = simulate(DAYS, { growth: false }, without('park'));
   assert.ok(hungry.happiness < usual.happiness - 15); assert.ok(hungry.population < usual.population - 5); assert.ok(grey.happiness < usual.happiness - 8);
   new CityEngine().restore(hungry.city.checkpoint());
 });
